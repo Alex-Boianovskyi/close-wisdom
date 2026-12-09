@@ -1,10 +1,10 @@
 import {
   setDebug,
+  themeParams,
   initData,
   viewport,
   init as initSDK,
   mockTelegramEnv,
-  type ThemeParams,
   retrieveLaunchParams,
   emitEvent,
   miniApp,
@@ -33,7 +33,6 @@ export async function init(options: {
   // even response to the "web_app_request_theme" method. It also generates an incorrect
   // event for the "web_app_request_safe_area" method.
   if (options.mockForMacOS) {
-    let firstThemeSent = false;
     mockTelegramEnv({
       onEvent(event, next) {
         if (event.name === 'web_app_request_theme') {
