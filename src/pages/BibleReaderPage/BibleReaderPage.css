@@ -1,21 +1,22 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;1,7..72,400&display=swap');
 
 .bible-reader {
-  --tg-bg: var(--tg-theme-bg-color, #ffffff);
-  --tg-secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
-  --tg-section-bg: var(--tg-theme-section-bg-color, var(--tg-theme-bg-color, #ffffff));
-  --tg-text: var(--tg-theme-text-color, #18181b);
-  --tg-hint: var(--tg-theme-subtitle-text-color, #71717a);
-  --tg-link: var(--tg-theme-accent-text-color, #2481cc);
-  --tg-button: var(--tg-theme-button-color, #2481cc);
+  --tg-bg: var(--tg-theme-bg-color, #17212b);
+  --tg-secondary-bg: var(--tg-theme-secondary-bg-color, #0e1621);
+  --tg-section-bg: var(--tg-theme-section-bg-color, #232e3c);
+  --tg-text: var(--tg-theme-text-color, #f5f5f5);
+  --tg-hint: var(--tg-theme-subtitle-text-color, #708499);
+  --tg-link: var(--tg-theme-accent-text-color, #6ab3f3);
+  --tg-button: var(--tg-theme-button-color, #5288c1);
   --tg-button-text: var(--tg-theme-button-text-color, #ffffff);
-  --tg-border: color-mix(in srgb, var(--tg-text) 10%, transparent);
-  --tg-verse-active: color-mix(in srgb, var(--tg-link) 15%, transparent);
-  --tg-highlight: rgba(250, 204, 21, 0.35);
-  --tg-header-bg: color-mix(in srgb, var(--tg-bg) 90%, transparent);
+  --tg-border: rgba(255, 255, 255, 0.1);
+  --tg-verse-active: rgba(106, 179, 243, 0.18);
+  --tg-highlight: rgba(250, 204, 21, 0.28);
+  --tg-header-bg: rgba(23, 33, 43, 0.92);
 
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   min-height: 100vh;
+  width: 100%;
   display: flex;
   flex-direction: column;
   background-color: var(--tg-secondary-bg);
@@ -23,15 +24,25 @@
   box-sizing: border-box;
 }
 
+.bible-reader *,
+.bible-reader *::before,
+.bible-reader *::after {
+  box-sizing: border-box;
+}
+
 .bible-reader__viewport {
   flex: 1;
+  width: 100%;
 }
 
 .bible-reader__home,
 .bible-reader__plans,
 .bible-reader__favorites,
 .bible-reader__profile {
-  padding: 16px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 16px 16px calc(96px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -195,8 +206,8 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
-  background-color: color-mix(in srgb, #10b981 14%, transparent);
-  color: #059669;
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
 }
 
 .bible-reader__continue-title {
@@ -291,7 +302,8 @@
   cursor: pointer;
 }
 
-.bible-reader__segment--active {
+.bible-reader__segment--active,
+.bible-reader__segment_active {
   background-color: var(--tg-button);
   color: var(--tg-button-text);
 }
@@ -428,10 +440,11 @@
   cursor: pointer;
 }
 
-.bible-reader__read-check-btn--done {
-  background-color: color-mix(in srgb, #10b981 16%, transparent);
-  border-color: color-mix(in srgb, #10b981 36%, transparent);
-  color: #059669;
+.bible-reader__read-check-btn--done,
+.bible-reader__read-check-btn_done {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.36);
+  color: #34d399;
 }
 
 .bible-reader__aa-btn {
@@ -447,6 +460,9 @@
 }
 
 .bible-reader__reader-body {
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
   padding: 20px 20px calc(148px + env(safe-area-inset-bottom, 0px));
   flex: 1;
 }
@@ -484,20 +500,22 @@
   transition: background-color 0.15s ease;
 }
 
-.bible-reader__verse--selected {
+.bible-reader__verse--selected,
+.bible-reader__verse_selected {
   background-color: var(--tg-verse-active);
 }
 
-.bible-reader__verse--flash {
+.bible-reader__verse--flash,
+.bible-reader__verse_flash {
   animation: pulseHighlight 2.2s ease-out forwards;
 }
 
 @keyframes pulseHighlight {
   0% {
-    background-color: color-mix(in srgb, var(--tg-link) 32%, transparent);
+    background-color: rgba(106, 179, 243, 0.32);
   }
   70% {
-    background-color: color-mix(in srgb, var(--tg-link) 14%, transparent);
+    background-color: rgba(106, 179, 243, 0.14);
   }
   100% {
     background-color: transparent;
@@ -537,7 +555,8 @@
   cursor: pointer;
 }
 
-.bible-reader__chapter-nav-btn--primary {
+.bible-reader__chapter-nav-btn--primary,
+.bible-reader__chapter-nav-btn_primary {
   background-color: var(--tg-button);
   color: var(--tg-button-text);
   border-color: transparent;
@@ -552,14 +571,15 @@
 .bible-reader__verse-bar {
   position: fixed;
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-  left: 12px;
-  right: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(calc(100% - 24px), 640px);
   z-index: 35;
   background-color: var(--tg-section-bg);
   border: 1px solid var(--tg-border);
   border-radius: 18px;
   padding: 10px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(14px);
 }
 
@@ -641,11 +661,13 @@
   cursor: pointer;
 }
 
-.bible-reader__verse-bar-btn--active {
+.bible-reader__verse-bar-btn--active,
+.bible-reader__verse-bar-btn_active {
   color: var(--tg-link);
 }
 
-.bible-reader__verse-bar-btn--primary {
+.bible-reader__verse-bar-btn--primary,
+.bible-reader__verse-bar-btn_primary {
   background-color: var(--tg-button);
   color: var(--tg-button-text);
 }
@@ -703,7 +725,8 @@
   margin-top: 4px;
 }
 
-.bible-reader__progress-track--compact {
+.bible-reader__progress-track--compact,
+.bible-reader__progress-track_compact {
   height: 6px;
 }
 
@@ -742,7 +765,8 @@
   cursor: pointer;
 }
 
-.bible-reader__plan-item-card--active {
+.bible-reader__plan-item-card--active,
+.bible-reader__plan-item-card_active {
   border-color: var(--tg-link);
 }
 
@@ -757,4 +781,595 @@
 .bible-reader__plan-item-title {
   font-size: 14.5px;
   font-weight: 700;
+}
+
+.bible-reader__plan-item-sub {
+  font-size: 12px;
+  color: var(--tg-hint);
+  margin-top: 2px;
+}
+
+.bible-reader__plan-item-pct {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tg-link);
+}
+
+.bible-reader__free-progress-rows {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bible-reader__free-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Profile */
+.bible-reader__profile-card {
+  background-color: var(--tg-section-bg);
+  border: 1px solid var(--tg-border);
+  border-radius: 18px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bible-reader__avatar-img,
+.bible-reader__avatar-fallback {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bible-reader__avatar-img {
+  object-fit: cover;
+}
+
+.bible-reader__avatar-fallback {
+  background-color: var(--tg-verse-active);
+  color: var(--tg-link);
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bible-reader__profile-name {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.bible-reader__profile-sub {
+  font-size: 12.5px;
+  color: var(--tg-hint);
+  margin-top: 2px;
+}
+
+.bible-reader__week-row {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.bible-reader__week-cell {
+  border-radius: 12px;
+  padding: 8px 4px;
+  background-color: var(--tg-secondary-bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bible-reader__week-cell--active,
+.bible-reader__week-cell_active {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #34d399;
+}
+
+.bible-reader__week-cell--rest,
+.bible-reader__week-cell_rest {
+  opacity: 0.75;
+}
+
+.bible-reader__week-name {
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.bible-reader__week-dot {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.bible-reader__reminder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bible-reader__toggle-pill {
+  appearance: none;
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-hint);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.bible-reader__toggle-pill--on,
+.bible-reader__toggle-pill_on {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+  border-color: transparent;
+}
+
+.bible-reader__reminder-body {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--tg-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bible-reader__mini-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--tg-hint);
+  margin-bottom: 6px;
+}
+
+.bible-reader__time-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bible-reader__time-chip {
+  appearance: none;
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.bible-reader__time-chip--active,
+.bible-reader__time-chip_active {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+  border-color: transparent;
+}
+
+.bible-reader__time-input {
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  border-radius: 10px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+}
+
+.bible-reader__freq-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.bible-reader__freq-btn {
+  appearance: none;
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.bible-reader__freq-btn--active,
+.bible-reader__freq-btn_active {
+  background-color: var(--tg-verse-active);
+  border-color: var(--tg-link);
+  color: var(--tg-link);
+}
+
+/* Shared Cards & Buttons */
+.bible-reader__fav-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bible-reader__page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.bible-reader__page-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--tg-hint);
+}
+
+.bible-reader__fav-badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: var(--tg-verse-active);
+  color: var(--tg-link);
+}
+
+.bible-reader__empty-card,
+.bible-reader__card,
+.bible-reader__fav-card {
+  background-color: var(--tg-section-bg);
+  border: 1px solid var(--tg-border);
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.bible-reader__empty-card {
+  text-align: center;
+  padding: 26px 20px;
+}
+
+.bible-reader__empty-emoji,
+.bible-reader__empty-icon-box {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.bible-reader__empty-title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.bible-reader__empty-desc {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--tg-hint);
+}
+
+.bible-reader__primary-btn,
+.bible-reader__secondary-btn {
+  appearance: none;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.bible-reader__primary-btn {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+}
+
+.bible-reader__secondary-btn {
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  border: 1px solid var(--tg-border);
+}
+
+.bible-reader__secondary-btn--full,
+.bible-reader__secondary-btn_full {
+  width: 100%;
+}
+
+.bible-reader__fav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bible-reader__fav-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.bible-reader__fav-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--tg-link);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+
+.bible-reader__fav-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.bible-reader__fav-icon-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--tg-hint);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.bible-reader__fav-icon-btn--danger,
+.bible-reader__fav-icon-btn_danger {
+  color: #f43f5e;
+}
+
+.bible-reader__fav-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+
+.bible-reader__card-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.bible-reader__card-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--tg-hint);
+}
+
+.bible-reader__setting-label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bible-reader__setting-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tg-link);
+}
+
+.bible-reader__font-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.bible-reader__font-option {
+  appearance: none;
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  padding: 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bible-reader__font-option--active,
+.bible-reader__font-option_active {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+  border-color: transparent;
+}
+
+.bible-reader__lh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.bible-reader__lh-option {
+  appearance: none;
+  border: 1px solid var(--tg-border);
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-text);
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bible-reader__lh-option--active,
+.bible-reader__lh-option_active {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+  border-color: transparent;
+}
+
+/* Bottom Tab Bar (4 Tabs) */
+.bible-reader__tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 720px);
+  z-index: 20;
+  border-top: 1px solid var(--tg-border);
+  background-color: var(--tg-header-bg);
+  backdrop-filter: blur(12px);
+  padding: 6px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.bible-reader__tab-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--tg-hint);
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.bible-reader__tab-btn--active,
+.bible-reader__tab-btn_active {
+  color: var(--tg-link);
+}
+
+.bible-reader__tab-icon {
+  font-size: 18px;
+}
+
+/* Bottom Sheets */
+.bible-reader__sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.bible-reader__sheet-panel {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(100%, 720px);
+  z-index: 50;
+  max-height: 76vh;
+  background-color: var(--tg-section-bg);
+  border-top: 1px solid var(--tg-border);
+  border-radius: 24px 24px 0 0;
+  padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+}
+
+.bible-reader__sheet-grabber {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(128, 128, 128, 0.35);
+  margin: 0 auto 12px;
+  flex-shrink: 0;
+}
+
+.bible-reader__sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.bible-reader__sheet-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--tg-link);
+}
+
+.bible-reader__sheet-title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.bible-reader__sheet-close {
+  appearance: none;
+  border: none;
+  background-color: var(--tg-secondary-bg);
+  color: var(--tg-hint);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.bible-reader__chapter-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+
+.bible-reader__chapter-cell {
+  appearance: none;
+  height: 44px;
+  border-radius: 12px;
+  background-color: var(--tg-secondary-bg);
+  border: 1px solid var(--tg-border);
+  color: var(--tg-text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bible-reader__chapter-cell--read,
+.bible-reader__chapter-cell_read {
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34d399;
+}
+
+.bible-reader__chapter-cell--active,
+.bible-reader__chapter-cell_active {
+  background-color: var(--tg-button);
+  color: var(--tg-button-text);
+  border-color: transparent;
+}
+
+.bible-reader__typo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Toast */
+.bible-reader__toast {
+  position: fixed;
+  top: 20px;
+  left: 16px;
+  right: 16px;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.bible-reader__toast-pill {
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: rgba(24, 24, 27, 0.94);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }
