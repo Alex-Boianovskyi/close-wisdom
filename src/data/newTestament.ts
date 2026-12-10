@@ -1,4 +1,4 @@
-import booksData from './ohienko_books.json';
+import booksData from './bible_ohienko.json';
 
 export interface Verse {
   number: number;
@@ -19,12 +19,4 @@ export interface BibleBook {
   chapters: Chapter[];
 }
 
-export type TestamentFilter = 'ALL' | 'OT' | 'NT';
-
 export const BIBLE_BOOKS: BibleBook[] = booksData as BibleBook[];
-export const OLD_TESTAMENT_BOOKS: BibleBook[] = BIBLE_BOOKS.filter(
-  (book) => book.testament === 'OT',
-);
-export const NEW_TESTAMENT_BOOKS: BibleBook[] = BIBLE_BOOKS.filter(
-  (book) => book.testament === 'NT',
-);

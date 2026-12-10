@@ -2,61 +2,105 @@ import { type FC, useEffect, useMemo, useRef, useState } from 'react';
 import { hapticFeedback } from '@tma.js/sdk-react';
 
 import { Page } from '@/components/Page.tsx';
-import {
-  BIBLE_BOOKS,
-  type TestamentFilter,
-} from '@/data/newTestament.ts';
+import { BIBLE_BOOKS, type BibleBook } from '@/data/newTestament.ts';
 import { bem } from '@/css/bem.ts';
 
 import './BibleReaderPage.css';
 
 const [b, e] = bem('bible-reader');
 
-type PickerMode = 'book' | 'chapter' | 'verse' | null;
+type ViewMode = 'library' | 'reader' | 'saved' | 'info';
+type TestamentTab = 'NT' | 'OT';
+type PickerMode = 'chapter' | 'verse' | null;
 
-const STORAGE_KEY = 'close_wisdom_bible_state_v1';
+interface SavedVerseItem {
+  bookId: string;
+  bookName: string;
+  shortName: string;
+  chapterNum: number;
+  verseNum: number;
+  text: string;
+}
 
-interface SavedReaderState {
+interface ReaderStorage {
   bookId: string;
   chapterNum: number;
   selectedVerse: number;
   fontSize: number;
+  savedVerses: SavedVerseItem[];
 }
 
-function loadSavedState(): SavedReaderState {
-  const fallback: SavedReaderState = {
-    bookId: BIBLE_BOOKS[0]?.id ?? 'genesis',
-    chapterNum: 1,
+const STORAGE_KEY = 'close_wisdom_beta_flow_v1';
+
+const BOOK_DESCRIPTIONS: Record<string, string> = {
+  genesis: 'Книга початків: сотворення світу, патріархи та завіт.',
+  exodus: 'Вихід із єгипетського рабства, закон і скинія.',
+  leviticus: 'Порядок служіння, жертви та святість народу.',
+  numbers: 'Переписи, мандрівка пустинею та шлях до обіцяної землі.',
+  deuteronomy: 'Повторення закону та настанови Мойсея перед входом у край.',
+  psalms: 'Збірка молитов, хвали, роздумів і псалмів надії.',
+  proverbs: 'Практична життєва мудрість, розсудливість і праведність.',
+  isaiah: 'Пророцтва про заклик до правди, суд і спасіння.',
+  matthew: 'Євангеліє про Ісуса Христа як обіцяного Месію та Царя.',
+  mark: 'Динамічне свідчення про служіння й жертву Ісуса Христа.',
+  luke: 'Детальна розповідь про життя, вчення та милосердя Ісуса.',
+  john: 'Глибоке богословське свідчення про Слово, світло, віру й життя.',
+  acts: 'Поширення Євангелія та життя перших апостольських громад.',
+  romans: 'Виклад правди з віри, благодаті та нового життя в Христі.',
+  '1corinthians': 'Настанови про єдність, духовні дари та шлях любові.',
+};
+
+function getBookDescription(book: BibleBook): string {
+  return (
+    BOOK_DESCRIPTIONS[book.id] ??
+    `${book.testament === 'OT' ? 'Старий Заповіт' : 'Новий Заповіт'} • ${book.chapters.length} глав`
+  );
+}
+
+function loadStorage(): ReaderStorage {
+  const defaultBook =
+    BIBLE_BOOKS.find((item) => item.id === 'john') ?? BIBLE_BOOKS[0];
+
+  const fallback: ReaderStorage = {
+    bookId: defaultBook?.id ?? 'genesis',
+    chapterNum: defaultBook?.chapters.some((c) => c.number === 3) ? 3 : 1,
     selectedVerse: 1,
     fontSize: 17,
+    savedVerses: [],
   };
 
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<SavedReaderState>;
+    const parsed = JSON.parse(raw) as Partial<ReaderStorage>;
 
-    const matchedBook =
-      BIBLE_BOOKS.find((item) => item.id === parsed.bookId) ?? BIBLE_BOOKS[0];
-    if (!matchedBook) return fallback;
+    const bookObj =
+      BIBLE_BOOKS.find((item) => item.id === parsed.bookId) ?? defaultBook ?? BIBLE_BOOKS[0];
+    if (!bookObj) return fallback;
 
     const matchedChapter =
-      matchedBook.chapters.find((ch) => ch.number === parsed.chapterNum) ??
-      matchedBook.chapters[0];
+      bookObj.chapters.find((ch) => ch.number === parsed.chapterNum) ?? bookObj.chapters[0];
     const chapterNum = matchedChapter?.number ?? 1;
 
     const maxVerse = matchedChapter?.verses[matchedChapter.verses.length - 1]?.number ?? 1;
-    const rawVerse = typeof parsed.selectedVerse === 'number' ? parsed.selectedVerse : 1;
-    const selectedVerse = Math.min(Math.max(1, rawVerse), maxVerse);
+    const selectedVerse = Math.min(
+      Math.max(1, typeof parsed.selectedVerse === 'number' ? parsed.selectedVerse : 1),
+      maxVerse,
+    );
 
-    const rawFont = typeof parsed.fontSize === 'number' ? parsed.fontSize : 17;
-    const fontSize = Math.min(Math.max(14, rawFont), 24);
+    const fontSize = Math.min(
+      Math.max(14, typeof parsed.fontSize === 'number' ? parsed.fontSize : 17),
+      24,
+    );
+
+    const savedVerses = Array.isArray(parsed.savedVerses) ? parsed.savedVerses : [];
 
     return {
-      bookId: matchedBook.id,
+      bookId: bookObj.id,
       chapterNum,
       selectedVerse,
       fontSize,
+      savedVerses,
     };
   } catch {
     return fallback;
@@ -76,14 +120,19 @@ function triggerHaptic(type: 'light' | 'selection' = 'selection') {
 }
 
 export const BibleReaderPage: FC = () => {
-  const initialState = useMemo(() => loadSavedState(), []);
+  const initial = useMemo(() => loadStorage(), []);
 
-  const [bookId, setBookId] = useState<string>(initialState.bookId);
-  const [chapterNum, setChapterNum] = useState<number>(initialState.chapterNum);
-  const [selectedVerse, setSelectedVerse] = useState<number>(initialState.selectedVerse);
-  const [fontSize, setFontSize] = useState<number>(initialState.fontSize);
+  const [viewMode, setViewMode] = useState<ViewMode>('library');
+  const [testamentTab, setTestamentTab] = useState<TestamentTab>('NT');
+  const [bookId, setBookId] = useState<string>(initial.bookId);
+  const [chapterNum, setChapterNum] = useState<number>(initial.chapterNum);
+  const [selectedVerse, setSelectedVerse] = useState<number>(initial.selectedVerse);
+  const [fontSize, setFontSize] = useState<number>(initial.fontSize);
+  const [savedVerses, setSavedVerses] = useState<SavedVerseItem[]>(initial.savedVerses);
+
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [pickerMode, setPickerMode] = useState<PickerMode>(null);
-  const [testamentFilter, setTestamentFilter] = useState<TestamentFilter>('ALL');
   const [copiedVerse, setCopiedVerse] = useState<number | null>(null);
 
   const verseRefs = useRef<Record<number, HTMLDivElement | null>>({});
@@ -110,45 +159,90 @@ export const BibleReaderPage: FC = () => {
     [currentBook, currentChapter],
   );
 
-  const filteredBooks = useMemo(() => {
-    if (testamentFilter === 'ALL') return BIBLE_BOOKS;
-    return BIBLE_BOOKS.filter((book) => book.testament === testamentFilter);
-  }, [testamentFilter]);
+  const booksInTab = useMemo(
+    () => BIBLE_BOOKS.filter((book) => book.testament === testamentTab),
+    [testamentTab],
+  );
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return null;
+
+    const matchedBooks = BIBLE_BOOKS.filter(
+      (bItem) =>
+        bItem.name.toLowerCase().includes(q) || bItem.shortName.toLowerCase().includes(q),
+    ).slice(0, 8);
+
+    const matchedVerses: Array<{
+      bookId: string;
+      bookName: string;
+      shortName: string;
+      chapter: number;
+      verse: number;
+      text: string;
+    }> = [];
+
+    for (const bItem of BIBLE_BOOKS) {
+      for (const ch of bItem.chapters) {
+        for (const v of ch.verses) {
+          if (v.text.toLowerCase().includes(q)) {
+            matchedVerses.push({
+              bookId: bItem.id,
+              bookName: bItem.name,
+              shortName: bItem.shortName,
+              chapter: ch.number,
+              verse: v.number,
+              text: v.text,
+            });
+            if (matchedVerses.length >= 25) break;
+          }
+        }
+        if (matchedVerses.length >= 25) break;
+      }
+      if (matchedVerses.length >= 25) break;
+    }
+
+    return { matchedBooks, matchedVerses };
+  }, [searchQuery]);
 
   useEffect(() => {
     try {
-      const payload: SavedReaderState = {
+      const payload: ReaderStorage = {
         bookId: currentBook.id,
         chapterNum: currentChapter.number,
         selectedVerse,
         fontSize,
+        savedVerses,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore storage quota or private mode errors
+      // Ignore storage errors
     }
-  }, [currentBook.id, currentChapter.number, selectedVerse, fontSize]);
+  }, [currentBook.id, currentChapter.number, selectedVerse, fontSize, savedVerses]);
 
   useEffect(() => {
+    if (viewMode !== 'reader') return;
     const el = verseRefs.current[selectedVerse];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-  }, [selectedVerse, currentBook.id, currentChapter.number]);
+  }, [selectedVerse, currentBook.id, currentChapter.number, viewMode]);
 
-  const openBookPicker = () => {
-    setTestamentFilter(currentBook.testament);
-    setPickerMode('book');
-    triggerHaptic('selection');
-  };
-
-  const handleSelectBook = (nextBookId: string) => {
-    const targetBook = BIBLE_BOOKS.find((item) => item.id === nextBookId);
+  const openBookInReader = (
+    targetBookId: string,
+    targetChapter = 1,
+    targetVerse = 1,
+  ) => {
+    const targetBook = BIBLE_BOOKS.find((item) => item.id === targetBookId);
     if (!targetBook) return;
+    const ch =
+      targetBook.chapters.find((c) => c.number === targetChapter) ?? targetBook.chapters[0];
     setBookId(targetBook.id);
-    setChapterNum(targetBook.chapters[0]?.number ?? 1);
-    setSelectedVerse(1);
-    setPickerMode(null);
+    setChapterNum(ch?.number ?? 1);
+    setSelectedVerse(targetVerse);
+    setTestamentTab(targetBook.testament);
+    setSearchOpen(false);
+    setViewMode('reader');
     triggerHaptic('light');
   };
 
@@ -255,6 +349,47 @@ export const BibleReaderPage: FC = () => {
     }
   };
 
+  const isVerseSaved = (vNum: number) =>
+    savedVerses.some(
+      (item) =>
+        item.bookId === currentBook.id &&
+        item.chapterNum === currentChapter.number &&
+        item.verseNum === vNum,
+    );
+
+  const toggleSaveVerse = (verseNumber: number, verseText: string) => {
+    setSavedVerses((prev) => {
+      const exists = prev.some(
+        (item) =>
+          item.bookId === currentBook.id &&
+          item.chapterNum === currentChapter.number &&
+          item.verseNum === verseNumber,
+      );
+      if (exists) {
+        return prev.filter(
+          (item) =>
+            !(
+              item.bookId === currentBook.id &&
+              item.chapterNum === currentChapter.number &&
+              item.verseNum === verseNumber
+            ),
+        );
+      }
+      return [
+        {
+          bookId: currentBook.id,
+          bookName: currentBook.name,
+          shortName: currentBook.shortName,
+          chapterNum: currentChapter.number,
+          verseNum: verseNumber,
+          text: verseText,
+        },
+        ...prev,
+      ];
+    });
+    triggerHaptic('selection');
+  };
+
   const isFirstVerseEver =
     currentBookIndex === 0 && currentChapterIndex === 0 && selectedVerse <= 1;
   const maxVerseInChapter = currentChapter.verses[currentChapter.verses.length - 1]?.number ?? 1;
@@ -266,250 +401,477 @@ export const BibleReaderPage: FC = () => {
   return (
     <Page back={false}>
       <div className={b()}>
-        <header className={e('header')}>
-          <div className={e('selectors')}>
-            <button
-              type="button"
-              className={e('pill', 'accent')}
-              onClick={openBookPicker}
-            >
-              <span>{currentBook.shortName}</span>
-              <span className={e('caret')}>▾</span>
-            </button>
+        <header className={e('top-bar')}>
+          {viewMode === 'reader' ? (
+            <>
+              <div className={e('reader-top-left')}>
+                <button
+                  type="button"
+                  className={e('back-btn')}
+                  onClick={() => {
+                    setViewMode('library');
+                    triggerHaptic('selection');
+                  }}
+                >
+                  ← Книги
+                </button>
+                <button
+                  type="button"
+                  className={e('chip')}
+                  onClick={() => {
+                    setPickerMode('chapter');
+                    triggerHaptic('selection');
+                  }}
+                >
+                  Розд. {currentChapter.number} ▾
+                </button>
+                <button
+                  type="button"
+                  className={e('chip')}
+                  onClick={() => {
+                    setPickerMode('verse');
+                    triggerHaptic('selection');
+                  }}
+                >
+                  Вірш {selectedVerse} ▾
+                </button>
+              </div>
 
-            <button
-              type="button"
-              className={e('pill')}
-              onClick={() => {
-                setPickerMode('chapter');
-                triggerHaptic('selection');
-              }}
-            >
-              <span>Розд. {currentChapter.number}</span>
-              <span className={e('caret')}>▾</span>
-            </button>
+              <div className={e('font-controls')} aria-label="Розмір шрифту">
+                <button
+                  type="button"
+                  className={e('icon-btn')}
+                  onClick={() => {
+                    setFontSize((s) => Math.max(14, s - 1));
+                    triggerHaptic('selection');
+                  }}
+                  disabled={fontSize <= 14}
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  className={e('icon-btn')}
+                  onClick={() => {
+                    setFontSize((s) => Math.min(24, s + 1));
+                    triggerHaptic('selection');
+                  }}
+                  disabled={fontSize >= 24}
+                >
+                  A+
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className={e('brand')}>
+                <div className={e('brand-icon')}>📖</div>
+                <div>
+                  <div className={e('brand-title')}>Біблія</div>
+                  <div className={e('brand-sub')}>
+                    Переклад Огієнка • {BIBLE_BOOKS.length} книг
+                  </div>
+                </div>
+              </div>
 
-            <button
-              type="button"
-              className={e('pill')}
-              onClick={() => {
-                setPickerMode('verse');
-                triggerHaptic('selection');
-              }}
-            >
-              <span>Вірш {selectedVerse}</span>
-              <span className={e('caret')}>▾</span>
-            </button>
-          </div>
-
-          <div className={e('font-controls')} aria-label="Розмір шрифту">
-            <button
-              type="button"
-              className={e('icon-btn')}
-              onClick={() => {
-                setFontSize((s) => Math.max(14, s - 1));
-                triggerHaptic('selection');
-              }}
-              disabled={fontSize <= 14}
-              title="Зменшити текст"
-            >
-              A-
-            </button>
-            <button
-              type="button"
-              className={e('icon-btn')}
-              onClick={() => {
-                setFontSize((s) => Math.min(24, s + 1));
-                triggerHaptic('selection');
-              }}
-              disabled={fontSize >= 24}
-              title="Збільшити текст"
-            >
-              A+
-            </button>
-          </div>
-        </header>
-
-        <section className={e('chapter-banner')}>
-          <div className={e('book-label')}>
-            {currentBook.testament === 'OT' ? 'Старий Заповіт' : 'Новий Заповіт'} • Переклад І. Огієнка
-          </div>
-          <h1 className={e('chapter-heading')}>
-            {currentBook.name}, розділ {currentChapter.number}
-          </h1>
-          {currentChapter.title && (
-            <p className={e('chapter-subtitle')}>{currentChapter.title}</p>
-          )}
-        </section>
-
-        <main className={e('verses')} style={{ fontSize: `${fontSize}px` }}>
-          {currentChapter.verses.map((verse) => {
-            const isSelected = verse.number === selectedVerse;
-            return (
-              <div
-                key={verse.number}
-                ref={(el) => {
-                  verseRefs.current[verse.number] = el;
-                }}
-                className={e('verse', { active: isSelected })}
+              <button
+                type="button"
+                className={e('search-btn')}
                 onClick={() => {
-                  setSelectedVerse(verse.number);
+                  setSearchOpen(true);
                   triggerHaptic('selection');
                 }}
               >
-                <span className={e('verse-num')}>{verse.number}</span>
-                <span className={e('verse-text')}>{verse.text}</span>
+                <span>🔍</span>
+                <span>Пошук</span>
+              </button>
+            </>
+          )}
+        </header>
 
-                {isSelected && (
+        {viewMode === 'library' && (
+          <main className={e('library')}>
+            <section className={e('continue-card')}>
+              <span className={e('continue-badge')}>ПРОДОВЖИТИ ЧИТАННЯ</span>
+              <h1 className={e('continue-title')}>
+                {currentBook.name}, Глава {currentChapter.number}
+              </h1>
+              <p className={e('continue-desc')}>
+                {currentChapter.title ?? getBookDescription(currentBook)}
+              </p>
+              <div className={e('continue-footer')}>
+                <button
+                  type="button"
+                  className={e('continue-cta')}
+                  onClick={() =>
+                    openBookInReader(currentBook.id, currentChapter.number, selectedVerse)
+                  }
+                >
+                  <span>Відкрити главу</span>
+                  <span>→</span>
+                </button>
+                <span className={e('continue-meta')}>{currentBook.chapters.length} глав</span>
+              </div>
+            </section>
+
+            <div className={e('segmented')} role="tablist" aria-label="Завіт">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={testamentTab === 'NT'}
+                className={e('segment-btn', { active: testamentTab === 'NT' })}
+                onClick={() => {
+                  setTestamentTab('NT');
+                  triggerHaptic('selection');
+                }}
+              >
+                Новий Завіт
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={testamentTab === 'OT'}
+                className={e('segment-btn', { active: testamentTab === 'OT' })}
+                onClick={() => {
+                  setTestamentTab('OT');
+                  triggerHaptic('selection');
+                }}
+              >
+                Старий Завіт
+              </button>
+            </div>
+
+            <div className={e('section-head')}>
+              <span className={e('section-label')}>
+                {testamentTab === 'OT' ? 'КНИГИ СТАРОГО ЗАВІТУ' : 'КНИГИ НОВОГО ЗАВІТУ'}
+              </span>
+              <span className={e('section-count')}>{booksInTab.length} книг</span>
+            </div>
+
+            <div className={e('book-cards')}>
+              {booksInTab.map((book, idx) => (
+                <button
+                  key={book.id}
+                  type="button"
+                  className={e('book-card', { current: book.id === currentBook.id })}
+                  onClick={() => openBookInReader(book.id, 1, 1)}
+                >
+                  <span className={e('book-num')}>
+                    {String(idx + 1).padStart(2, '0')}
+                  </span>
+                  <div className={e('book-info')}>
+                    <div className={e('book-name')}>{book.name}</div>
+                    <div className={e('book-desc')}>{getBookDescription(book)}</div>
+                  </div>
+                  <span className={e('chapters-pill')}>{book.chapters.length} глав</span>
+                  <span className={e('chevron')}>›</span>
+                </button>
+              ))}
+            </div>
+          </main>
+        )}
+
+        {viewMode === 'reader' && (
+          <>
+            <section className={e('chapter-banner')}>
+              <div className={e('book-kicker')}>
+                {currentBook.testament === 'OT' ? 'Старий Заповіт' : 'Новий Заповіт'} • Переклад І. Огієнка
+              </div>
+              <h1 className={e('chapter-heading')}>
+                {currentBook.name}, розділ {currentChapter.number}
+              </h1>
+              {currentChapter.title && (
+                <p className={e('chapter-subtitle')}>{currentChapter.title}</p>
+              )}
+            </section>
+
+            <main className={e('verses')} style={{ fontSize: `${fontSize}px` }}>
+              {currentChapter.verses.map((verse) => {
+                const isSelected = verse.number === selectedVerse;
+                const saved = isVerseSaved(verse.number);
+                return (
                   <div
-                    className={e('verse-actions')}
-                    onClick={(ev) => ev.stopPropagation()}
+                    key={verse.number}
+                    ref={(el) => {
+                      verseRefs.current[verse.number] = el;
+                    }}
+                    className={e('verse', { active: isSelected })}
+                    onClick={() => {
+                      setSelectedVerse(verse.number);
+                      triggerHaptic('selection');
+                    }}
                   >
-                    <span className={e('verse-ref')}>
-                      {currentBook.shortName} {currentChapter.number}:{verse.number}
-                    </span>
-                    <button
-                      type="button"
-                      className={e('copy-btn')}
-                      onClick={() => void handleCopyVerse(verse.number, verse.text)}
-                    >
-                      {copiedVerse === verse.number ? 'Скопійовано ✓' : 'Копіювати'}
-                    </button>
+                    <span className={e('verse-num')}>{verse.number}</span>
+                    <span>{verse.text}</span>
+
+                    {isSelected && (
+                      <div
+                        className={e('verse-actions')}
+                        onClick={(ev) => ev.stopPropagation()}
+                      >
+                        <span className={e('verse-ref')}>
+                          {currentBook.shortName} {currentChapter.number}:{verse.number}
+                        </span>
+                        <div className={e('verse-btns')}>
+                          <button
+                            type="button"
+                            className={e('action-ghost')}
+                            onClick={() => toggleSaveVerse(verse.number, verse.text)}
+                          >
+                            {saved ? 'Збережено ★' : 'Зберегти'}
+                          </button>
+                          <button
+                            type="button"
+                            className={e('action-primary')}
+                            onClick={() => void handleCopyVerse(verse.number, verse.text)}
+                          >
+                            {copiedVerse === verse.number ? 'Скопійовано ✓' : 'Копіювати'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </main>
+
+            <div className={e('chapter-stepper')}>
+              <button
+                type="button"
+                className={e('step-btn')}
+                onClick={handlePrevChapter}
+                disabled={!canGoPrevChapter}
+              >
+                « Попередня глава
+              </button>
+              <button
+                type="button"
+                className={e('step-btn', 'primary')}
+                onClick={handleNextChapter}
+                disabled={!canGoNextChapter}
+              >
+                Наступна глава »
+              </button>
+            </div>
+
+            <div className={e('verse-stepper')}>
+              <button
+                type="button"
+                className={e('step-btn')}
+                onClick={handlePrevVerse}
+                disabled={isFirstVerseEver}
+              >
+                ‹ Попередній вірш
+              </button>
+              <button
+                type="button"
+                className={e('step-btn')}
+                onClick={handleNextVerse}
+                disabled={isLastVerseEver}
+              >
+                Наступний вірш ›
+              </button>
+            </div>
+          </>
+        )}
+
+        {viewMode === 'saved' && (
+          <main className={e('panel-view')}>
+            <h1 className={e('panel-title')}>Збережені вірші</h1>
+            {savedVerses.length === 0 ? (
+              <div className={e('empty-box')}>
+                Поки що немає збережених віршів. Натисніть на будь-який вірш під час читання та оберіть «Зберегти».
+              </div>
+            ) : (
+              <div className={e('saved-list')}>
+                {savedVerses.map((item) => (
+                  <div
+                    key={`${item.bookId}-${item.chapterNum}-${item.verseNum}`}
+                    className={e('saved-card')}
+                  >
+                    <div className={e('saved-head')}>
+                      <button
+                        type="button"
+                        className={e('saved-link')}
+                        onClick={() =>
+                          openBookInReader(item.bookId, item.chapterNum, item.verseNum)
+                        }
+                      >
+                        {item.shortName} {item.chapterNum}:{item.verseNum} →
+                      </button>
+                      <button
+                        type="button"
+                        className={e('saved-remove')}
+                        onClick={() =>
+                          setSavedVerses((prev) =>
+                            prev.filter(
+                              (s) =>
+                                !(
+                                  s.bookId === item.bookId &&
+                                  s.chapterNum === item.chapterNum &&
+                                  s.verseNum === item.verseNum
+                                ),
+                            ),
+                          )
+                        }
+                      >
+                        Видалити
+                      </button>
+                    </div>
+                    <p className={e('saved-text')}>{item.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </main>
+        )}
+
+        {viewMode === 'info' && (
+          <main className={e('panel-view')}>
+            <h1 className={e('panel-title')}>Про видання</h1>
+            <div className={e('info-card')}>
+              <p>
+                <strong>Переклад:</strong> Біблія в перекладі митрополита Івана Огієнка (повний канон — 66 книг Старого та Нового Завітів).
+              </p>
+              <p>
+                <strong>Проєкт:</strong> Close Wisdom — читалка Святого Письма з локальним збереженням позиції читання, розміру шрифту та закладок.
+              </p>
+            </div>
+          </main>
+        )}
+
+        <nav className={e('bottom-nav')} aria-label="Основна навігація">
+          <button
+            type="button"
+            className={e('nav-tab', {
+              active: viewMode === 'library' || viewMode === 'reader',
+            })}
+            onClick={() => {
+              setViewMode('library');
+              triggerHaptic('selection');
+            }}
+          >
+            <span className={e('nav-icon')}>📖</span>
+            <span>Біблія</span>
+          </button>
+
+          <button
+            type="button"
+            className={e('nav-tab', { active: viewMode === 'saved' })}
+            onClick={() => {
+              setViewMode('saved');
+              triggerHaptic('selection');
+            }}
+          >
+            <span className={e('nav-icon')}>🔖</span>
+            <span>Збережене</span>
+          </button>
+
+          <button
+            type="button"
+            className={e('nav-tab', { active: viewMode === 'info' })}
+            onClick={() => {
+              setViewMode('info');
+              triggerHaptic('selection');
+            }}
+          >
+            <span className={e('nav-icon')}>ⓘ</span>
+            <span>Інфо</span>
+          </button>
+        </nav>
+
+        {searchOpen && (
+          <div className={e('modal-overlay')} onClick={() => setSearchOpen(false)}>
+            <div className={e('modal-sheet')} onClick={(ev) => ev.stopPropagation()}>
+              <div className={e('modal-header')}>
+                <h2 className={e('modal-title')}>Пошук по Біблії</h2>
+                <button
+                  type="button"
+                  className={e('modal-close')}
+                  onClick={() => setSearchOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
+              <div className={e('modal-body')}>
+                <input
+                  type="search"
+                  className={e('search-input')}
+                  placeholder="Назва книги або слово у вірші..."
+                  value={searchQuery}
+                  onChange={(ev) => setSearchQuery(ev.target.value)}
+                  autoFocus
+                />
+
+                {searchResults && (
+                  <div className={e('search-results')}>
+                    {searchResults.matchedBooks.length > 0 && (
+                      <div className={e('search-group')}>
+                        <div className={e('search-group-title')}>Книги</div>
+                        {searchResults.matchedBooks.map((bItem) => (
+                          <button
+                            key={bItem.id}
+                            type="button"
+                            className={e('search-item')}
+                            onClick={() => openBookInReader(bItem.id, 1, 1)}
+                          >
+                            <strong>{bItem.name}</strong>
+                            <span>{bItem.chapters.length} глав</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {searchResults.matchedVerses.length > 0 && (
+                      <div className={e('search-group')}>
+                        <div className={e('search-group-title')}>Вірші</div>
+                        {searchResults.matchedVerses.map((vItem) => (
+                          <button
+                            key={`${vItem.bookId}-${vItem.chapter}-${vItem.verse}`}
+                            type="button"
+                            className={e('search-item', 'verse')}
+                            onClick={() =>
+                              openBookInReader(vItem.bookId, vItem.chapter, vItem.verse)
+                            }
+                          >
+                            <span className={e('search-ref')}>
+                              {vItem.shortName} {vItem.chapter}:{vItem.verse}
+                            </span>
+                            <span className={e('search-snippet')}>{vItem.text}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {searchResults.matchedBooks.length === 0 &&
+                      searchResults.matchedVerses.length === 0 && (
+                        <div className={e('empty-box')}>Нічого не знайдено.</div>
+                      )}
                   </div>
                 )}
               </div>
-            );
-          })}
-        </main>
-
-        <nav className={e('nav-bar')} aria-label="Навігація по віршах і розділах">
-          <div className={e('nav-group')}>
-            <button
-              type="button"
-              className={e('nav-btn')}
-              onClick={handlePrevChapter}
-              disabled={!canGoPrevChapter}
-              title="Попередній розділ"
-            >
-              « Розд.
-            </button>
-            <button
-              type="button"
-              className={e('nav-btn', 'primary')}
-              onClick={handlePrevVerse}
-              disabled={isFirstVerseEver}
-            >
-              ‹ Вірш
-            </button>
+            </div>
           </div>
-
-          <div className={e('nav-group')}>
-            <button
-              type="button"
-              className={e('nav-btn', 'primary')}
-              onClick={handleNextVerse}
-              disabled={isLastVerseEver}
-            >
-              Вірш ›
-            </button>
-            <button
-              type="button"
-              className={e('nav-btn')}
-              onClick={handleNextChapter}
-              disabled={!canGoNextChapter}
-              title="Наступний розділ"
-            >
-              Розд. »
-            </button>
-          </div>
-        </nav>
+        )}
 
         {pickerMode && (
-          <div
-            className={e('modal-overlay')}
-            onClick={() => setPickerMode(null)}
-          >
-            <div
-              className={e('modal-sheet')}
-              onClick={(ev) => ev.stopPropagation()}
-            >
+          <div className={e('modal-overlay')} onClick={() => setPickerMode(null)}>
+            <div className={e('modal-sheet')} onClick={(ev) => ev.stopPropagation()}>
               <div className={e('modal-header')}>
                 <h2 className={e('modal-title')}>
-                  {pickerMode === 'book' && 'Оберіть книгу'}
-                  {pickerMode === 'chapter' && `${currentBook.name} — Розділ`}
-                  {pickerMode === 'verse' &&
-                    `${currentBook.shortName} ${currentChapter.number} — Вірш`}
+                  {pickerMode === 'chapter'
+                    ? `${currentBook.name} — Глава`
+                    : `${currentBook.shortName} ${currentChapter.number} — Вірш`}
                 </h2>
                 <button
                   type="button"
                   className={e('modal-close')}
                   onClick={() => setPickerMode(null)}
-                  aria-label="Закрити"
                 >
                   ✕
                 </button>
               </div>
-
-              {pickerMode === 'book' && (
-                <div className={e('tabs')} role="tablist" aria-label="Завіт">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={testamentFilter === 'ALL'}
-                    className={e('tab', { active: testamentFilter === 'ALL' })}
-                    onClick={() => {
-                      setTestamentFilter('ALL');
-                      triggerHaptic('selection');
-                    }}
-                  >
-                    Усі ({BIBLE_BOOKS.length})
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={testamentFilter === 'OT'}
-                    className={e('tab', { active: testamentFilter === 'OT' })}
-                    onClick={() => {
-                      setTestamentFilter('OT');
-                      triggerHaptic('selection');
-                    }}
-                  >
-                    Старий З.
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={testamentFilter === 'NT'}
-                    className={e('tab', { active: testamentFilter === 'NT' })}
-                    onClick={() => {
-                      setTestamentFilter('NT');
-                      triggerHaptic('selection');
-                    }}
-                  >
-                    Новий З.
-                  </button>
-                </div>
-              )}
-
               <div className={e('modal-body')}>
-                {pickerMode === 'book' && (
-                  <div className={e('book-list')}>
-                    {filteredBooks.map((book) => (
-                      <button
-                        key={book.id}
-                        type="button"
-                        className={e('book-item', { selected: book.id === currentBook.id })}
-                        onClick={() => handleSelectBook(book.id)}
-                      >
-                        <span className={e('book-item-name')}>{book.name}</span>
-                        <span className={e('book-item-meta')}>
-                          {book.testament === 'OT' ? 'СЗ' : 'НЗ'} • {book.chapters.length} розд.
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 {pickerMode === 'chapter' && (
                   <div className={e('grid')}>
                     {currentBook.chapters.map((ch) => (
